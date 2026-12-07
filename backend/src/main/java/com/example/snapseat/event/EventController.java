@@ -1,22 +1,52 @@
+
 package com.example.snapseat.event;
 
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
-@RequestMapping("/api/events")
+@RequestMapping("/api")
 public class EventController {
-    private final EventService es;
 
-    public EventController(EventService es) {
-        this.es = es;
+    private final EventService eventService;
+
+    public EventController(EventService eventService) {
+        this.eventService = eventService;
     }
 
-    @GetMapping
-    public List<Event>getAllEvent(){
-        return es.getAllEvents();
+    @PostMapping("/admin/events")
+    public ResponseEntity<EventResponse> createEvent(
+            @RequestBody CreateEventRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(eventService.createEvent(request));
+    }
+
+    @GetMapping("/events")
+    public List<EventResponse> getEvents(
+            @RequestParam(required = false) EventCategory category
+    ) {
+        if (category == null) {
+            return eventService.getAllEvents();
+        }
+
+        return eventService.getEventsByCategory(category);
+    }
+
+    // Admin endpoint to generate seats for an existing event.
+    @PostMapping("/admin/events/{eventId}/generate-seats")
+    public ResponseEntity<Map<String, Object>> generateSeats(
+            @PathVariable Long eventId
+    ) {
+        int generated = eventService.generateSeatsForEvent(eventId);
+
+        return ResponseEntity.ok(Map.of(
+                "message", "Seat generation completed",
+                "generatedSeats", generated
+        ));
     }
 }

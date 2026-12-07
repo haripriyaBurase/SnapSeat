@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { getSeatsByEventId } from "../services/eventService";
 import SeatMap from "../components/SeatMap";
@@ -12,303 +13,405 @@ import {
 } from "../services/bookingService";
 
 import useCountdown from "../hooks/useCountdown";
+import "./EventDetails.css";
 
-function EventDetails() {
+function EventDetails({ event, eventId, ticketCount = 1, onBack }) {
+    const selectedEventId = event?.id ?? eventId;
 
-    const eventId = 1;
-
-    // Seat states
     const [seats, setSeats] = useState([]);
-    const [selectedSeat, setSelectedSeat] = useState(null);
-
-    // Booking states
+    const [selectedSeats, setSelectedSeats] = useState([]);
     const [booking, setBooking] = useState(null);
 
-    // UI states
     const [loading, setLoading] = useState(true);
     const [reserving, setReserving] = useState(false);
     const [paying, setPaying] = useState(false);
     const [error, setError] = useState("");
+    const [checkoutOpen, setCheckoutOpen] = useState(false);
+    const [selectionPopupOpen, setSelectionPopupOpen] = useState(false);
 
-    // Countdown
-    const { formattedTime, expired } =
-        useCountdown(booking?.lockedUntil);
+    const { formattedTime, expired } = useCountdown(booking?.lockedUntil);
 
-    // WebSocket updates
-    useSeatUpdates(eventId, setSeats);
+    useSeatUpdates(selectedEventId, setSeats);
 
-    // Load seats and restore active booking
     useEffect(() => {
+        if (!selectedEventId) {
+            setError("No event selected.");
+            setLoading(false);
+            return;
+        }
+
+        let cancelled = false;
 
         const initializePage = async () => {
-
             try {
-
                 setLoading(true);
                 setError("");
 
-                const seatData = await getSeatsByEventId(eventId);
-                setSeats(seatData);
+                setBooking(null);
+                setSelectedSeats([]);
+                setCheckoutOpen(false);
+                setSeats([]);
+                setSelectionPopupOpen(false);
+
+                const seatData = await getSeatsByEventId(selectedEventId);
+
+                if (cancelled) return;
+
+                const availableSeats = Array.isArray(seatData) ? seatData : [];
+                setSeats(availableSeats);
 
                 const activeBooking = await getMyActiveBooking();
 
-                if (activeBooking) {
+                if (cancelled) return;
 
+                if (
+                    activeBooking &&
+                    Number(activeBooking.eventId) === Number(selectedEventId)
+                ) {
                     setBooking(activeBooking);
 
-                    const matchingSeat = seatData.find(
-                        seat => seat.id === activeBooking.seatId
+                    const activeSeatIds = activeBooking.seatIds || (
+                        activeBooking.seatId ? [activeBooking.seatId] : []
                     );
 
-                    if (matchingSeat) {
-                        setSelectedSeat(matchingSeat);
-                    }
+                    const restoredSeats = availableSeats.filter(seat =>
+                        activeSeatIds.some(id => Number(id) === Number(seat.id))
+                    );
+
+                    setSelectedSeats(restoredSeats);
+                    setCheckoutOpen(restoredSeats.length > 0);
                 }
-
             } catch (err) {
+                console.error("Failed to initialize event page:", err);
 
-                console.error(err);
-                setError("Unable to load seats or restore your booking.");
-
+                if (!cancelled) {
+                    setError(
+                        err.response?.data?.message ||
+                        "Unable to load seats or restore your booking."
+                    );
+                }
             } finally {
-
-                setLoading(false);
-
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
         };
 
         void initializePage();
 
-    }, []);
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedEventId]);
 
-    // Reserve a seat
-    const handleSeatSelect = async (seat) => {
+    const totalAmount = selectedSeats.reduce(
+        (total, seat) => total + Number(seat.price || 0),
+        0
+    );
 
-        if (
-            seat.status !== "AVAILABLE" ||
-            reserving ||
-            paying ||
-            (booking?.status === "PENDING" && !expired)
-        ) {
+
+    const handleSeatSelect = (seat) => {
+        if (seat.status !== "AVAILABLE" || reserving || paying || booking) {
+            return;
+        }
+
+        setError("");
+
+        setSelectedSeats(previousSeats => {
+            const alreadySelected = previousSeats.some(
+                selected => selected.id === seat.id
+            );
+
+            if (alreadySelected) {
+                const updatedSeats = previousSeats.filter(
+                    selected => selected.id !== seat.id
+                );
+
+                setSelectionPopupOpen(false);
+
+                return updatedSeats;
+            }
+
+            if (previousSeats.length >= ticketCount) {
+                setError(`You can select only ${ticketCount} seats.`);
+                return previousSeats;
+            }
+
+            const updatedSeats = [...previousSeats, seat];
+
+            // Open popup ONLY when all required seats are selected.
+            if (updatedSeats.length === ticketCount) {
+                setSelectionPopupOpen(true);
+            }
+
+            return updatedSeats;
+        });
+    };
+
+
+    const handleReserve = async () => {
+        if (selectedSeats.length !== ticketCount || reserving) {
             return;
         }
 
         try {
-
             setReserving(true);
             setError("");
 
-            const response = await reserveSeat(seat.id);
+            const seatIds = selectedSeats.map(seat => seat.id);
 
-            setSelectedSeat(seat);
+            const response = await reserveSeat(seatIds);
+
             setBooking(response);
+            setCheckoutOpen(true);
+            setSelectionPopupOpen(false);
 
+            setSeats(previousSeats =>
+                previousSeats.map(seat =>
+                    seatIds.includes(seat.id)
+                        ? { ...seat, status: "LOCKED" }
+                        : seat
+                )
+            );
         } catch (err) {
-
-            console.error(err);
+            console.error("Reservation failed:", err);
 
             setError(
                 err.response?.data?.message ||
-                "Unable to reserve this seat. It may already be booked or locked."
+                "Unable to reserve these seats. Please try again."
             );
-
         } finally {
-
             setReserving(false);
-
         }
     };
 
-    // Process mock payment
     const handlePayment = async () => {
-
-        if (!booking || booking.status !== "PENDING" || expired) {
+        if (!booking || booking.status !== "PENDING" || expired || paying) {
             return;
         }
 
         try {
-
             setPaying(true);
             setError("");
 
             const response = await payForBooking(booking.id);
 
-            // Update booking details
-            setBooking(response);
+            setBooking({
+                ...booking,
+                status: response.bookingStatus
+            });
 
-            // Immediately update the local seat map
+            const bookedSeatIds = selectedSeats.map(
+                seat => Number(seat.id)
+            );
+
             setSeats(previousSeats =>
                 previousSeats.map(seat =>
-                    seat.id === response.seatId
+                    bookedSeatIds.includes(Number(seat.id))
                         ? { ...seat, status: "BOOKED" }
                         : seat
                 )
             );
 
-            // Update selected seat status too
-            setSelectedSeat(previousSeat => ({
-                ...previousSeat,
-                status: "BOOKED"
-            }));
-
+            setSelectedSeats(previousSeats =>
+                previousSeats.map(seat => ({
+                    ...seat,
+                    status: "BOOKED"
+                }))
+            );
         } catch (err) {
-
-            console.error(err);
+            console.error("Payment failed:", err);
 
             setError(
                 err.response?.data?.message ||
                 "Payment failed. Please try again."
             );
-
         } finally {
-
             setPaying(false);
-
         }
     };
 
-    // Loading screen
     if (loading) {
-        return <h2>Loading seats...</h2>;
+        return (
+            <div className="event-details-page">
+                <button onClick={onBack} className="back-button">
+                    ← Back to Events
+                </button>
+                <h2>Loading seats...</h2>
+            </div>
+        );
     }
 
-    if (error && seats.length === 0) {
-        return <h2>{error}</h2>;
+    if (!selectedEventId || (error && seats.length === 0)) {
+        return (
+            <div className="event-details-page">
+                <button onClick={onBack} className="back-button">
+                    ← Back to Events
+                </button>
+                <h2>{error || "Event not found."}</h2>
+            </div>
+        );
     }
 
     return (
+        <div className="event-details-page">
+            <button onClick={onBack} className="back-button">
+                ← Back to Events
+            </button>
 
-        <div>
+            <h1 className="event-movie-title">
+                {event?.title || "Select Your Seats"}
+            </h1>
 
-            <h1>SnapSeat Live Concert</h1>
+            {error && <p style={{ color: "red" }}>{error}</p>}
 
-            <p>Pune Convention Centre</p>
-
-            {error && (
-                <p style={{ color: "red" }}>
-                    {error}
-                </p>
+            {seats.length > 0 ? (
+                <SeatMap
+                    seats={seats}
+                    onSelect={handleSeatSelect}
+                    selectedSeats={selectedSeats}
+                />
+            ) : (
+                <p>No seats have been generated for this event.</p>
             )}
 
-            {/* Seat Map */}
-            <SeatMap
-                seats={seats}
-                onSelect={handleSeatSelect}
-            />
+            {/* Reopen selection summary if user closes the popup */}
 
-            {reserving && (
-                <p>Reserving your seat...</p>
+            {selectedSeats.length > 0 && !booking && !selectionPopupOpen && (
+                <button
+                    className="review-seats-button"
+                    onClick={() => setSelectionPopupOpen(true)}
+                >
+                    Review Selected Seats · {selectedSeats.length}
+                </button>
             )}
 
-            {/* Checkout */}
-            {booking && selectedSeat && (
+            {/* STEP 1: Selected seats popup */}
 
-                <div style={{
-                    border: "1px solid #ccc",
-                    padding: "20px",
-                    margin: "20px",
-                    borderRadius: "10px"
-                }}>
+            {selectionPopupOpen &&
+                selectedSeats.length > 0 &&
+                !booking &&
+                createPortal(
+                    <div className="checkout-overlay">
+                        <div className="checkout-modal selection-modal">
 
-                    <h2>
-                        {booking.status === "CONFIRMED"
-                            ? "Booking Confirmed!"
-                            : "Checkout"}
-                    </h2>
+                            <button
+                                className="checkout-close"
+                                onClick={() => setSelectionPopupOpen(false)}
+                            >
+                                ×
+                            </button>
 
-                    <p>
-                        Seat: {selectedSeat.seatNumber}
-                    </p>
-
-                    <p>
-                        Price: ₹{selectedSeat.price}
-                    </p>
-
-                    <p>
-                        Tier: {selectedSeat.tier}
-                    </p>
-
-                    <p>
-                        Booking ID: {booking.id}
-                    </p>
-
-                    {/* Pending booking */}
-                    {booking.status === "PENDING" && (
-
-                        <>
-
-                            <p style={{ color: "green" }}>
-                                Seat reserved successfully!
-                            </p>
-
-                            <h3>
-                                Time remaining: {formattedTime}
-                            </h3>
-
-                            {expired ? (
-
-                                <p style={{ color: "red" }}>
-                                    Your reservation has expired.
-                                    Please select another available seat.
-                                </p>
-
-                            ) : (
-
-                                <button
-                                    onClick={handlePayment}
-                                    disabled={paying}
-                                    style={{
-                                        padding: "12px 25px",
-                                        backgroundColor: "#16a34a",
-                                        color: "white",
-                                        border: "none",
-                                        borderRadius: "8px",
-                                        cursor: paying ? "not-allowed" : "pointer",
-                                        fontSize: "16px",
-                                        fontWeight: "bold"
-                                    }}
-                                >
-                                    {paying
-                                        ? "Processing Payment..."
-                                        : `Pay Now - ₹${selectedSeat.price}`}
-                                </button>
-
-                            )}
-
-                        </>
-
-                    )}
-
-                    {/* Confirmed booking */}
-                    {booking.status === "CONFIRMED" && (
-
-                        <div style={{
-                            backgroundColor: "#dcfce7",
-                            padding: "15px",
-                            borderRadius: "8px",
-                            marginTop: "15px"
-                        }}>
-
-                            <h3 style={{ color: "#166534" }}>
-                                Payment Successful!
-                            </h3>
+                            <h2>Your Selected Seats</h2>
 
                             <p>
-                                Your seat has been booked successfully.
+                                {selectedSeats.length} of {ticketCount} tickets selected
                             </p>
 
-                            <p>
-                                Booking Status: CONFIRMED
-                            </p>
+                            <div className="selected-seat-details">
+                                {selectedSeats.map(seat => (
+                                    <div key={seat.id} className="selected-seat-item">
+                                        <span>
+                                            Seat {seat.seatNumber} ({seat.tier})
+                                        </span>
+                                        <strong>₹{seat.price}</strong>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="checkout-total">
+                                <span>Total Amount</span>
+                                <strong>₹{totalAmount}</strong>
+                            </div>
+
+                            <button
+                                className="continue-checkout-button"
+                                onClick={handleReserve}
+                                disabled={reserving || selectedSeats.length !== ticketCount}
+                            >
+                                {reserving ? "Reserving Seats..." : "Continue to Checkout"}
+                            </button>
+
+                            <button
+                                className="change-seats-button"
+                                onClick={() => setSelectionPopupOpen(false)}
+                            >
+                                Change Seats
+                            </button>
 
                         </div>
+                    </div>,
+                    document.body
+                )}
 
-                    )}
+            {/* STEP 2: Payment popup */}
 
-                </div>
+            {booking && checkoutOpen &&
+                createPortal(
+                    <div
+                        className="checkout-overlay"
+                        onClick={e => {
+                            if (e.target === e.currentTarget) {
+                                setCheckoutOpen(false);
+                            }
+                        }}
+                    >
+                        <div className="checkout-modal">
+                            <button
+                                className="checkout-close"
+                                onClick={() => setCheckoutOpen(false)}
+                            >
+                                ×
+                            </button>
 
-            )}
+                            <h2>
+                                {booking.status === "CONFIRMED"
+                                    ? "Booking Confirmed!"
+                                    : "Checkout"}
+                            </h2>
 
+                            <h3>Booking ID: {booking.id}</h3>
+
+                            <h3>Selected Seats</h3>
+
+                            {selectedSeats.map(seat => (
+                                <p key={seat.id}>
+                                    {seat.seatNumber} — ₹{seat.price} ({seat.tier})
+                                </p>
+                            ))}
+
+                            <h3>Total: ₹{totalAmount}</h3>
+
+                            {booking.status === "PENDING" && (
+                                <>
+                                    <p>Seats reserved successfully!</p>
+                                    <h3>Time remaining: {formattedTime}</h3>
+
+                                    {expired ? (
+                                        <p>Your reservation has expired.</p>
+                                    ) : (
+                                        <button
+                                            onClick={handlePayment}
+                                            disabled={paying}
+                                        >
+                                            {paying
+                                                ? "Processing Payment..."
+                                                : `Pay Now - ₹${totalAmount}`}
+                                        </button>
+                                    )}
+                                </>
+                            )}
+
+                            {booking.status === "CONFIRMED" && (
+                                <div>
+                                    <h3>Payment Successful!</h3>
+                                    <p>Your tickets have been booked successfully.</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>,
+                    document.body
+                )}
         </div>
     );
 }

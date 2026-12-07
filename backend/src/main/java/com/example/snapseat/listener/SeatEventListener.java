@@ -21,12 +21,14 @@ public class SeatEventListener {
         this.messagingTemplate = messagingTemplate;
     }
 
+    // Broadcast individual seat updates after database commit
     @TransactionalEventListener(
             phase = TransactionPhase.AFTER_COMMIT
     )
     public void handleSeatStatusChanged(
             SeatStatusChangedEvent event
     ) {
+
         SeatUpdate update = event.getSeatUpdate();
 
         Long eventId = update.eventId();
@@ -44,12 +46,14 @@ public class SeatEventListener {
         );
     }
 
+    // Notify admin dashboard after booking confirmation
     @TransactionalEventListener(
             phase = TransactionPhase.AFTER_COMMIT
     )
     public void handleBookingConfirmed(
             BookingConfirmedEvent event
     ) {
+
         messagingTemplate.convertAndSend(
                 "/topic/admin/analytics",
                 event.getBookingId()

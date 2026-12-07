@@ -1,3 +1,4 @@
+
 package com.example.snapseat.booking.dto;
 
 import com.example.snapseat.booking.BookingStatus;

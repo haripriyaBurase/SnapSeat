@@ -2,6 +2,7 @@
 package com.example.snapseat.booking;
 
 import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -13,9 +14,15 @@ import java.util.Optional;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
+    @Query("""
+        SELECT DISTINCT b FROM Booking b
+        JOIN b.bookingSeats bs
+        WHERE bs.seat.id = :seatId
+        AND b.status = :status
+    """)
     Optional<Booking> findBySeatIdAndStatus(
-            Long seatId,
-            BookingStatus status
+            @Param("seatId") Long seatId,
+            @Param("status") BookingStatus status
     );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -24,16 +31,22 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("bookingId") Long bookingId
     );
 
-    @Query("SELECT b.seat.id FROM Booking b WHERE b.id = :bookingId")
-    Optional<Long> findSeatIdByBookingId(
-            @Param("bookingId") Long bookingId
-    );
-
     @Query("""
         SELECT b FROM Booking b
         WHERE b.user.email = :email
         AND b.status = :status
-        AND b.seat.lockedUntil > :now
+        AND b.bookingSeats IS NOT EMPTY
+        AND NOT EXISTS (
+            SELECT bs FROM BookingSeat bs
+            WHERE bs.booking = b
+            AND (
+                bs.seat.status <> com.example.snapseat.seat.SeatStatus.LOCKED
+                OR bs.seat.lockedUntil IS NULL
+                OR bs.seat.lockedUntil <= :now
+                OR bs.seat.lockedBy IS NULL
+                OR bs.seat.lockedBy.email <> :email
+            )
+        )
         ORDER BY b.createdAt DESC
     """)
     List<Booking> findActiveBookings(
@@ -42,7 +55,16 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("now") OffsetDateTime now
     );
 
-
     List<Booking> findByUserEmailOrderByCreatedAtDesc(String email);
 
+
+    @Query("""
+    SELECT b FROM Booking b
+    WHERE b.id = :bookingId
+    AND b.user.email = :email
+""")
+    Optional<Booking> findByIdAndUserEmail(
+            @Param("bookingId") Long bookingId,
+            @Param("email") String email
+    );
 }

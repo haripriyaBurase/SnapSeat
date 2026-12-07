@@ -20,23 +20,28 @@ public interface AdminAnalyticsRepository
             e.title AS eventName,
             e.totalSeats AS totalSeats,
 
-            (SELECT COUNT(b.id)
-             FROM Booking b
-             WHERE b.event = e
-             AND b.status = :confirmedStatus
+            (
+                SELECT COUNT(bs.id)
+                FROM Booking b
+                JOIN b.bookingSeats bs
+                WHERE b.event = e
+                AND b.status = :confirmedStatus
             ) AS ticketsSold,
 
-            (SELECT COUNT(s.id)
-             FROM Seat s
-             WHERE s.event = e
-             AND s.status = :bookedStatus
+            (
+                SELECT COUNT(s.id)
+                FROM Seat s
+                WHERE s.event = e
+                AND s.status = :bookedStatus
             ) AS occupiedSeats,
 
-            (SELECT COALESCE(SUM(s2.price), 0)
-             FROM Booking b2
-             JOIN b2.seat s2
-             WHERE b2.event = e
-             AND b2.status = :confirmedStatus
+            (
+                SELECT COALESCE(SUM(s2.price), 0)
+                FROM Booking b2
+                JOIN b2.bookingSeats bs2
+                JOIN bs2.seat s2
+                WHERE b2.event = e
+                AND b2.status = :confirmedStatus
             ) AS revenue
 
         FROM Event e

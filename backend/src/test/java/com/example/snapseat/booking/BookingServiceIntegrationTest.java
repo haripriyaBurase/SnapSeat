@@ -27,6 +27,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -95,10 +96,18 @@ class BookingServiceIntegrationTest {
     }
 
     private Seat createSeat(Event event, SeatStatus status) {
+        return createSeat(event, status, "A1");
+    }
+
+    private Seat createSeat(
+            Event event,
+            SeatStatus status,
+            String seatNumber
+    ) {
         Seat seat = new Seat();
 
         seat.setEvent(event);
-        seat.setSeatNumber("A1");
+        seat.setSeatNumber(seatNumber);
         seat.setTier(SeatTier.REGULAR);
         seat.setPrice(new BigDecimal("200.00"));
         seat.setStatus(status);
@@ -116,8 +125,10 @@ class BookingServiceIntegrationTest {
 
         booking.setUser(user);
         booking.setEvent(event);
-        booking.setSeat(seat);
         booking.setStatus(BookingStatus.PENDING);
+
+        // New multi-seat relationship
+        booking.addSeat(new BookingSeat(booking, seat));
 
         entityManager.persist(booking);
         entityManager.flush();
@@ -156,7 +167,12 @@ class BookingServiceIntegrationTest {
         assertNotNull(updatedSeat.getLockedUntil());
 
         assertEquals(BookingStatus.PENDING, savedBooking.getStatus());
-        assertEquals(seat.getId(), savedBooking.getSeat().getId());
+        assertEquals(1, savedBooking.getBookingSeats().size());
+
+        assertEquals(
+                seat.getId(),
+                savedBooking.getBookingSeats().get(0).getSeat().getId()
+        );
     }
 
 
@@ -397,5 +413,72 @@ class BookingServiceIntegrationTest {
                         user.getEmail()
                 )
         );
+    }
+
+
+    // 9. Successfully reserve multiple seats in one booking
+
+    @Test
+    void bookMultipleSeatsSuccessfully() {
+
+        User user = createUser("multiple@test.com");
+        Event event = createEvent();
+
+        Seat seat1 = createSeat(
+                event,
+                SeatStatus.AVAILABLE,
+                "A1"
+        );
+
+        Seat seat2 = createSeat(
+                event,
+                SeatStatus.AVAILABLE,
+                "A2"
+        );
+
+        Seat seat3 = createSeat(
+                event,
+                SeatStatus.AVAILABLE,
+                "A3"
+        );
+
+        entityManager.flush();
+
+        Booking booking = bookingService.bookSeats(
+                List.of(
+                        seat1.getId(),
+                        seat2.getId(),
+                        seat3.getId()
+                ),
+                user.getEmail()
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Booking savedBooking = bookingRepository.findById(booking.getId())
+                .orElseThrow();
+
+        assertEquals(BookingStatus.PENDING, savedBooking.getStatus());
+        assertEquals(3, savedBooking.getBookingSeats().size());
+
+        List<Long> savedSeatIds = savedBooking.getBookingSeats()
+                .stream()
+                .map(bookingSeat -> bookingSeat.getSeat().getId())
+                .toList();
+
+        assertTrue(savedSeatIds.contains(seat1.getId()));
+        assertTrue(savedSeatIds.contains(seat2.getId()));
+        assertTrue(savedSeatIds.contains(seat3.getId()));
+
+        for (Long seatId : savedSeatIds) {
+
+            Seat lockedSeat = seatRepository.findById(seatId)
+                    .orElseThrow();
+
+            assertEquals(SeatStatus.LOCKED, lockedSeat.getStatus());
+            assertEquals(user.getId(), lockedSeat.getLockedBy().getId());
+            assertNotNull(lockedSeat.getLockedUntil());
+        }
     }
 }

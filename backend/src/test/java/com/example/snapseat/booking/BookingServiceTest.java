@@ -1,5 +1,7 @@
+
 package com.example.snapseat.booking;
 
+import com.example.snapseat.event.Event;
 import com.example.snapseat.seat.Seat;
 import com.example.snapseat.seat.SeatRepository;
 import com.example.snapseat.seat.SeatStatus;
@@ -10,7 +12,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import com.example.snapseat.event.Event;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.OffsetDateTime;
@@ -33,20 +34,15 @@ class BookingServiceTest {
     private UserRepository ur;
 
     @Mock
-    private User u;
-
-    @Mock
-    private Seat s;
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private BookingService bs;
 
-    @Mock
-    private ApplicationEventPublisher eventPublisher;
-
-    //Book available seat correctly
+    // Book an available seat correctly
     @Test
     void bookAvailableSeat() {
+
         // Arrange
         Long seatId = 1L;
         String email = "test@example.com";
@@ -56,9 +52,7 @@ class BookingServiceTest {
 
         Event event = new Event();
         s.setEvent(event);
-
         s.setStatus(SeatStatus.AVAILABLE);
-
 
         when(ur.findByEmail(email))
                 .thenReturn(Optional.of(u));
@@ -81,14 +75,18 @@ class BookingServiceTest {
         assertNotNull(s.getLockedUntil());
 
         assertTrue(s.getLockedUntil().isAfter(OffsetDateTime.now()));
+
         assertEquals(u, b.getUser());
-        assertEquals(s, b.getSeat());
+
+        // Updated assertion for multi-seat booking
+        assertEquals(1, b.getBookingSeats().size());
+        assertEquals(s, b.getBookingSeats().get(0).getSeat());
 
         verify(sr).save(s);
         verify(br).save(any(Booking.class));
     }
 
-    //Reject already booked seat
+    // Reject an already booked seat
     @Test
     void rejectAlreadyBookedSeat() {
 
@@ -106,14 +104,16 @@ class BookingServiceTest {
         when(sr.findByIdForUpdate(seatId))
                 .thenReturn(Optional.of(s));
 
-        assertThrows(RuntimeException.class,
-                () -> bs.bookSeat(seatId, email));
+        assertThrows(
+                RuntimeException.class,
+                () -> bs.bookSeat(seatId, email)
+        );
 
         verify(br, never()).save(any(Booking.class));
         verify(sr, never()).save(any(Seat.class));
     }
 
-    //Reject the seat locked by another user
+    // Reject a seat locked by another user
     @Test
     void rejectSeatLockedByAnotherUser() {
 
@@ -132,15 +132,16 @@ class BookingServiceTest {
         when(sr.findByIdForUpdate(seatId))
                 .thenReturn(Optional.of(s));
 
-        assertThrows(RuntimeException.class,
-                () -> bs.bookSeat(seatId, email));
+        assertThrows(
+                RuntimeException.class,
+                () -> bs.bookSeat(seatId, email)
+        );
 
         verify(br, never()).save(any(Booking.class));
         verify(sr, never()).save(any(Seat.class));
     }
 
-    //Allow Booking after lock expires
-
+    // Allow booking after the previous lock expires
     @Test
     void allowBookingAfterLockExpires() {
 
@@ -159,15 +160,16 @@ class BookingServiceTest {
         Booking old = new Booking();
         old.setStatus(BookingStatus.PENDING);
 
-
         when(ur.findByEmail(email))
                 .thenReturn(Optional.of(u));
 
         when(sr.findByIdForUpdate(seatId))
                 .thenReturn(Optional.of(s));
 
-        when(br.findBySeatIdAndStatus(seatId, BookingStatus.PENDING))
-                .thenReturn(Optional.of(old));
+        when(br.findBySeatIdAndStatus(
+                seatId,
+                BookingStatus.PENDING
+        )).thenReturn(Optional.of(old));
 
         when(br.save(any(Booking.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
@@ -175,18 +177,20 @@ class BookingServiceTest {
         when(br.saveAndFlush(old))
                 .thenReturn(old);
 
+        // Act
         Booking b = bs.bookSeat(seatId, email);
 
+        // Assert
         assertEquals(BookingStatus.EXPIRED, old.getStatus());
         assertEquals(SeatStatus.LOCKED, s.getStatus());
         assertEquals(u, s.getLockedBy());
         assertEquals(BookingStatus.PENDING, b.getStatus());
 
+        assertEquals(1, b.getBookingSeats().size());
+        assertEquals(s, b.getBookingSeats().get(0).getSeat());
+
         verify(br).saveAndFlush(old);
         verify(br).save(any(Booking.class));
         verify(sr).save(s);
     }
-
-
-
 }

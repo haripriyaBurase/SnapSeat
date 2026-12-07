@@ -1,0 +1,377 @@
+
+.home-page {
+    min-height: 80vh;
+    padding: 25px 5% 70px;
+    background: #F6F1E7;
+    color: #302820;
+}
+
+/* =========================
+   PROMOTIONAL IMAGE CAROUSEL
+========================= */
+
+.banner-carousel {
+    position: relative;
+    width: 100%;
+    height: 360px;
+    margin: 10px 0 45px;
+    overflow: hidden;
+    border-radius: 14px;
+    background: #302820;
+}
+
+.banner-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.banner-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding: 50px 8%;
+    background: linear-gradient(
+            90deg,
+            rgba(25, 20, 18, 0.82),
+            rgba(25, 20, 18, 0.35),
+            transparent
+    );
+}
+
+.banner-content {
+    max-width: 550px;
+    color: #FFFCF7;
+}
+
+.banner-content p {
+    color: #E95D88;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin: 0 0 15px;
+}
+
+.banner-content h1 {
+    font-size: clamp(27px, 4vw, 43px);
+    line-height: 1.15;
+    margin: 0 0 14px;
+    color: #FFFCF7;
+    font-weight: 800;
+}
+
+.banner-content span {
+    color: #E8DCCF;
+    font-size: 14px;
+}
+
+.banner-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 42px;
+    height: 42px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 252, 247, 0.92);
+    color: #302820;
+    font-size: 18px;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.banner-arrow:hover {
+    background: #E95D88;
+    color: white;
+}
+
+.banner-prev {
+    left: 18px;
+}
+
+.banner-next {
+    right: 18px;
+}
+
+.banner-dots {
+    position: absolute;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 9px;
+}
+
+.banner-dot {
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    border: none;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.6);
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.banner-dot.active {
+    width: 25px;
+    background: #E95D88;
+}
+
+/* =========================
+   MOVIE SECTIONS
+========================= */
+
+.movies-section {
+    margin: 20px 0 55px;
+}
+
+.movies-section > h2 {
+    font-size: 25px;
+    font-weight: 750;
+    margin: 0 0 22px;
+    color: #302820;
+}
+
+/* Original-style movie grid */
+
+.movies-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 25px;
+}
+
+/* =========================
+   MOVIE CARDS
+========================= */
+
+.movie-card {
+    min-width: 0;
+    background: #FFFCF7;
+    border: 1px solid #E5DCCE;
+    border-radius: 13px;
+    overflow: hidden;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.movie-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 25px rgba(48, 40, 32, 0.10);
+}
+
+.movie-poster-wrapper {
+    position: relative;
+    width: 100%;
+    height: 285px;
+    overflow: hidden;
+    background: #E5DCCE;
+}
+
+.movie-poster {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.35s ease;
+}
+
+.movie-card:hover .movie-poster {
+    transform: scale(1.04);
+}
+
+.movie-status {
+    position: absolute;
+    top: 12px;
+    left: 10px;
+    padding: 6px 9px;
+    border-radius: 5px;
+    font-size: 9px;
+    font-weight: 750;
+    letter-spacing: 0.4px;
+}
+
+.status-now {
+    background: #26834A;
+    color: white;
+}
+
+.status-upcoming {
+    background: #E95D88;
+    color: white;
+}
+
+.movie-rating {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    background: rgba(30, 25, 22, 0.85);
+    color: white;
+    padding: 6px 9px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.movie-info {
+    padding: 14px;
+}
+
+.movie-info h3 {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0 0 7px;
+    color: #302820;
+}
+
+.movie-genre {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: #E95D88;
+    margin: 0 0 10px;
+}
+
+.movie-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    color: #756B60;
+    font-size: 11px;
+    margin-bottom: 14px;
+}
+
+.movie-action {
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 7px;
+    background: #E95D88;
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.movie-action:hover:not(:disabled) {
+    background: #D94775;
+}
+
+.movie-action:disabled {
+    cursor: not-allowed;
+    opacity: 0.8;
+}
+
+.coming-soon-button {
+    background: #E9DFD4;
+    color: #756B60;
+}
+
+/* =========================
+   SEARCH RESULTS
+========================= */
+
+.search-results-heading {
+    padding: 15px 0 28px;
+}
+
+.search-results-heading h1 {
+    font-size: 25px;
+    font-weight: 750;
+    margin: 0 0 6px;
+}
+
+.search-results-heading p {
+    color: #756B60;
+    font-size: 13px;
+    margin: 0;
+}
+
+.no-search-results {
+    text-align: center;
+    padding: 90px 20px;
+    color: #756B60;
+}
+
+.no-search-results h2 {
+    color: #302820;
+    margin-bottom: 10px;
+}
+
+/* =========================
+   RESPONSIVE DESIGN
+========================= */
+
+@media (max-width: 768px) {
+    .home-page {
+        padding: 20px 4% 50px;
+    }
+
+    .banner-carousel {
+        height: 260px;
+    }
+
+    .banner-overlay {
+        padding: 30px 9%;
+    }
+
+    .banner-content h1 {
+        font-size: 27px;
+    }
+
+    .banner-content span {
+        font-size: 12px;
+    }
+
+    .movies-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 15px;
+    }
+
+    .movie-poster-wrapper {
+        height: 230px;
+    }
+}
+
+@media (max-width: 420px) {
+    .banner-carousel {
+        height: 220px;
+    }
+
+    .banner-content h1 {
+        font-size: 22px;
+    }
+
+    .banner-content p {
+        font-size: 10px;
+    }
+
+    .banner-content span {
+        font-size: 11px;
+    }
+
+    .banner-arrow {
+        width: 32px;
+        height: 32px;
+        font-size: 14px;
+    }
+
+    .movies-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .movie-poster-wrapper {
+        height: 190px;
+    }
+
+    .movie-info {
+        padding: 10px;
+    }
+
+    .movie-info h3 {
+        font-size: 14px;
+    }
+}

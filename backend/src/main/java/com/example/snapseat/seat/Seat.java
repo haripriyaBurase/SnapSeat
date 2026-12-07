@@ -1,3 +1,4 @@
+
 package com.example.snapseat.seat;
 
 import com.example.snapseat.event.Event;
@@ -28,11 +29,12 @@ import java.time.OffsetDateTime;
         }
 )
 public class Seat {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "event_id", nullable = false)
     private Event event;
 
@@ -57,7 +59,8 @@ public class Seat {
     @Column(name = "locked_until")
     private OffsetDateTime lockedUntil;
 
-    public Seat() {}
+    public Seat() {
+    }
 
     public Long getId() {
         return id;
@@ -67,44 +70,12 @@ public class Seat {
         this.id = id;
     }
 
-    public OffsetDateTime getLockedUntil() {
-        return lockedUntil;
+    public Event getEvent() {
+        return event;
     }
 
-    public void setLockedUntil(OffsetDateTime lockedUntil) {
-        this.lockedUntil = lockedUntil;
-    }
-
-    public User getLockedBy() {
-        return lockedBy;
-    }
-
-    public void setLockedBy(User lockedBy) {
-        this.lockedBy = lockedBy;
-    }
-
-    public SeatStatus getStatus() {
-        return status;
-    }
-
-    public void setStatus(SeatStatus status) {
-        this.status = status;
-    }
-
-    public BigDecimal getPrice() {
-        return price;
-    }
-
-    public void setPrice(BigDecimal price) {
-        this.price = price;
-    }
-
-    public SeatTier getTier() {
-        return tier;
-    }
-
-    public void setTier(SeatTier tier) {
-        this.tier = tier;
+    public void setEvent(Event event) {
+        this.event = event;
     }
 
     public String getSeatNumber() {
@@ -115,11 +86,43 @@ public class Seat {
         this.seatNumber = seatNumber;
     }
 
-    public Event getEvent() {
-        return event;
+    public SeatTier getTier() {
+        return tier;
     }
 
-    public void setEvent(Event event) {
-        this.event = event;
+    public void setTier(SeatTier tier) {
+        this.tier = tier;
+    }
+
+    public BigDecimal getPrice() {
+        return price;
+    }
+
+    public void setPrice(BigDecimal price) {
+        this.price = price;
+    }
+
+    public SeatStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(SeatStatus status) {
+        this.status = status;
+    }
+
+    public User getLockedBy() {
+        return lockedBy;
+    }
+
+    public void setLockedBy(User lockedBy) {
+        this.lockedBy = lockedBy;
+    }
+
+    public OffsetDateTime getLockedUntil() {
+        return lockedUntil;
+    }
+
+    public void setLockedUntil(OffsetDateTime lockedUntil) {
+        this.lockedUntil = lockedUntil;
     }
 }

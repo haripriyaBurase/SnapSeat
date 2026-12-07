@@ -1,6 +1,7 @@
 
 package com.example.snapseat.event;
 
+import com.example.snapseat.seat.SeatService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -12,33 +13,45 @@ import static org.mockito.Mockito.*;
 class EventServiceTest {
 
     private EventRepository er;
+    private SeatService ss;
     private EventService es;
 
     @BeforeEach
     void setUp() {
         er = mock(EventRepository.class);
-        es = new EventService(er);
+        ss = mock(SeatService.class);
+        es = new EventService(er, ss);
     }
 
     @Test
     void getAllEventsSuccess() {
+
         Event e = new Event();
+        e.setTitle("Test Movie");
+        e.setCategory(EventCategory.MOVIE);
 
-        when(er.findAll()).thenReturn(List.of(e));
+        when(er.findAllByOrderByEventDateAsc())
+                .thenReturn(List.of(e));
 
-        List<Event> res = es.getAllEvents();
+        List<EventResponse> res = es.getAllEvents();
 
         assertEquals(1, res.size());
-        verify(er).findAll();
+        assertEquals("Test Movie", res.get(0).getTitle());
+        assertEquals(EventCategory.MOVIE, res.get(0).getCategory());
+
+        verify(er).findAllByOrderByEventDateAsc();
     }
 
     @Test
     void getAllEventsEmpty() {
-        when(er.findAll()).thenReturn(List.of());
 
-        List<Event> res = es.getAllEvents();
+        when(er.findAllByOrderByEventDateAsc())
+                .thenReturn(List.of());
+
+        List<EventResponse> res = es.getAllEvents();
 
         assertTrue(res.isEmpty());
-        verify(er).findAll();
+
+        verify(er).findAllByOrderByEventDateAsc();
     }
 }

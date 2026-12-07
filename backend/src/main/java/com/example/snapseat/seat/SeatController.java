@@ -16,7 +16,9 @@ public class SeatController {
     }
 
     @GetMapping
-    public List<SeatResponse> getSeats(@PathVariable Long eventId) {
+    public List<SeatResponse> getSeats(
+            @PathVariable Long eventId
+    ) {
 
         return ss.getSeatsByEvent(eventId)
                 .stream()

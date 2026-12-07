@@ -1,0 +1,349 @@
+
+/* ================================
+   MAIN NAVBAR
+================================ */
+
+.navbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 25px;
+    padding: 8px 5%;
+    background: #EAE1D3;
+    position: relative;
+    z-index: 100;
+    flex-wrap: wrap;
+}
+
+/* BRAND */
+
+.nav-brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.brand-icon {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    background: #E95D88;
+    color: #FFFFFF;
+    border-radius: 10px;
+    font-size: 22px;
+    font-weight: 800;
+}
+
+.brand-name {
+    font-size: 22px;
+    font-weight: 750;
+    letter-spacing: -0.7px;
+    color: #302820;
+}
+
+/* SEARCH */
+
+.navbar-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 420px;
+    max-width: 40%;
+    height: 42px;
+    padding: 0 15px;
+    background: #FFFCF7;
+    border: 1px solid #E5DCCE;
+    border-radius: 25px;
+    box-sizing: border-box;
+    transition: all 0.25s ease;
+}
+
+.navbar-search:focus-within {
+    border-color: #E95D88;
+    box-shadow: 0 0 0 3px rgba(233, 93, 136, 0.1);
+}
+
+.search-icon {
+    display: flex;
+    color: #A69A8C;
+    flex-shrink: 0;
+}
+
+.navbar-search input {
+    width: 100%;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #302820;
+    font-size: 13px;
+}
+
+.navbar-search input::placeholder {
+    color: #A69A8C;
+}
+
+/* AUTH ACTIONS */
+
+.nav-auth-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.nav-login-button,
+.nav-signup-button {
+    padding: 10px 19px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.nav-login-button {
+    background: transparent;
+    color: #302820;
+    border: 1px solid #D8CCBC;
+}
+
+.nav-login-button:hover {
+    border-color: #E95D88;
+    color: #E95D88;
+}
+
+.nav-signup-button {
+    background: #E95D88;
+    color: #FFFFFF;
+    border: 1px solid #E95D88;
+}
+
+.nav-signup-button:hover {
+    background: #D94775;
+}
+
+/* ================================
+   ACCOUNT MENU
+================================ */
+
+.account-menu-wrapper {
+    position: relative;
+}
+
+.menu-toggle {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    background: #FFFCF7;
+    border: 1px solid #E5DCCE;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.2s ease;
+}
+
+.menu-toggle span {
+    width: 19px;
+    height: 2px;
+    background: #302820;
+    border-radius: 2px;
+    transition: 0.2s ease;
+}
+
+.menu-toggle:hover {
+    border-color: #E95D88;
+}
+
+.menu-toggle:hover span {
+    background: #E95D88;
+}
+
+/* DROPDOWN */
+
+.account-dropdown {
+    position: absolute;
+    top: 52px;
+    right: 0;
+    width: 220px;
+    padding: 10px;
+    background: #FFFCF7;
+    border: 1px solid #E5DCCE;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(48, 40, 32, 0.12);
+    z-index: 200;
+}
+
+.dropdown-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    color: #302820;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.account-dropdown button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 12px;
+    background: transparent;
+    border: none;
+    border-radius: 7px;
+    color: #756B60;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.account-dropdown button:hover {
+    background: #F6F1E7;
+    color: #E95D88;
+}
+
+.dropdown-icon {
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+    color: #756B60;
+    transition: color 0.2s ease;
+}
+
+.account-dropdown button:hover .dropdown-icon {
+    color: #E95D88;
+}
+
+.dropdown-divider {
+    height: 1px;
+    background: #E5DCCE;
+    margin: 7px 0;
+}
+
+/* ================================
+   SECONDARY NAVIGATION
+================================ */
+
+.secondary-navbar {
+    display: flex;
+    align-items: center;
+    gap: 30px;
+    padding: 6px 5%;
+    background: #F6F1E7;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.secondary-navbar::-webkit-scrollbar {
+    display: none;
+}
+
+.secondary-navbar button {
+    padding: 8px 0;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: #756B60;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.secondary-navbar button:hover,
+.secondary-navbar button.active {
+    color: #E95D88;
+}
+
+.secondary-navbar button.active {
+    border-bottom-color: #E95D88;
+}
+
+/* ================================
+   TABLET
+================================ */
+
+@media (max-width: 768px) {
+
+    .navbar {
+        padding: 12px 4%;
+        gap: 12px;
+    }
+
+    .navbar-search {
+        order: 3;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .nav-auth-actions {
+        margin-left: auto;
+        gap: 8px;
+    }
+
+    .secondary-navbar {
+        padding: 8px 4%;
+        gap: 22px;
+    }
+
+}
+
+/* ================================
+   MOBILE
+================================ */
+
+@media (max-width: 480px) {
+
+    .brand-icon {
+        width: 36px;
+        height: 36px;
+        font-size: 19px;
+    }
+
+    .brand-name {
+        font-size: 19px;
+    }
+
+    .nav-login-button,
+    .nav-signup-button {
+        padding: 9px 12px;
+        font-size: 12px;
+    }
+
+    .nav-auth-actions {
+        gap: 7px;
+    }
+
+    .menu-toggle {
+        width: 38px;
+        height: 38px;
+    }
+
+    .navbar-search {
+        height: 40px;
+    }
+
+    .secondary-navbar {
+        gap: 20px;
+    }
+
+    .secondary-navbar button {
+        font-size: 13px;
+    }
+
+    .account-dropdown {
+        width: 210px;
+    }
+
+}

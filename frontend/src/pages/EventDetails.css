@@ -1,0 +1,361 @@
+
+/* EVENT DETAILS PAGE */
+
+.event-details-page {
+    width: 100%;
+    min-height: 100vh;
+    color: #ffffff;
+    background-color: #F6F1E7;
+}
+
+/* POPUP OVERLAY */
+
+.checkout-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 999999 !important;
+
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    padding: 20px;
+    box-sizing: border-box;
+
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+
+    overflow-y: auto;
+}
+
+/* POPUP CARD */
+
+.checkout-modal {
+    position: relative !important;
+    flex-shrink: 0;
+
+    width: 100%;
+    max-width: 450px;
+    max-height: 85vh;
+    max-height: 85dvh;
+
+    overflow-y: auto;
+    margin: auto !important;
+    padding: 30px;
+
+    background: #14141f;
+    color: #ffffff;
+
+    border: 1px solid #343442;
+    border-radius: 16px;
+
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+
+    animation: checkoutPopup 0.25s ease-out;
+}
+
+.checkout-modal h2 {
+    font-size: 25px;
+    margin: 0 35px 12px 0;
+    color: #ffffff;
+}
+
+.checkout-modal h3 {
+    color: #ffffff;
+}
+
+.checkout-modal p {
+    color: #b5b5c2;
+    line-height: 1.6;
+}
+
+.checkout-close {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+
+    width: auto !important;
+    margin: 0 !important;
+    padding: 4px 8px !important;
+
+    background: transparent !important;
+    border: none !important;
+    color: #ffffff;
+    font-size: 28px;
+    cursor: pointer;
+}
+
+.checkout-close:hover {
+    color: #f16b9b;
+}
+
+/* SEAT SELECTION POPUP */
+
+.selection-modal {
+    max-width: 440px;
+}
+
+.selected-seat-details {
+    margin: 22px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.selected-seat-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+
+    padding: 14px 0;
+    border-bottom: 1px solid #343442;
+
+    color: #eeeeF5;
+    font-size: 14px;
+}
+
+.selected-seat-item strong {
+    color: #f16b9b;
+    white-space: nowrap;
+}
+
+.checkout-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    padding: 18px 0;
+    margin-bottom: 12px;
+
+    border-top: 1px solid #343442;
+    font-size: 18px;
+    color: #ffffff;
+}
+
+.checkout-total strong {
+    color: #f16b9b;
+    font-size: 22px;
+}
+
+/* POPUP BUTTONS */
+
+.continue-checkout-button,
+.review-seats-button {
+    display: block;
+    width: 100%;
+    padding: 15px;
+
+    border: none;
+    border-radius: 8px;
+
+    background: linear-gradient(135deg, #f16b9b, #e74780);
+    color: #ffffff;
+
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+
+    transition: 0.2s ease;
+}
+
+.continue-checkout-button:hover:not(:disabled),
+.review-seats-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 7px 20px rgba(241, 107, 155, 0.3);
+}
+
+.continue-checkout-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.change-seats-button {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    padding: 13px;
+
+    background: transparent;
+    border: 1px solid #484858;
+    border-radius: 8px;
+
+    color: #ddddE8;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.change-seats-button:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.review-seats-button {
+    max-width: 300px;
+    margin: 20px auto;
+}
+
+/* POPUP ANIMATION */
+
+@keyframes checkoutPopup {
+    from {
+        opacity: 0;
+        transform: translateY(15px) scale(0.97);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* FINAL PAYMENT POPUP */
+
+.checkout-modal:not(.selection-modal) {
+    width: 100%;
+    max-width: 460px;
+    padding: 35px;
+    background: #151520;
+    border: 1px solid #353545;
+    border-radius: 18px;
+    color: #ffffff;
+    box-shadow: 0 25px 80px rgba(0, 0, 0, 0.65);
+    animation: checkoutPopup 0.3s ease-out;
+}
+
+.checkout-modal:not(.selection-modal) h2 {
+    font-size: 27px;
+    font-weight: 800;
+    margin: 5px 0 22px;
+    color: #ffffff;
+}
+
+.checkout-modal:not(.selection-modal) h3 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 18px 0 10px;
+    color: #eeeeF5;
+}
+
+.checkout-modal:not(.selection-modal) p {
+    color: #a7a7b8;
+    font-size: 14px;
+    line-height: 1.6;
+    margin: 8px 0;
+}
+
+/* BOOKING ID */
+
+.checkout-modal:not(.selection-modal) h3:first-of-type {
+    padding: 13px 15px;
+    background: #20202d;
+    border: 1px solid #343444;
+    border-radius: 8px;
+    color: #f16b9b;
+}
+
+/* SELECTED SEATS */
+
+.checkout-modal:not(.selection-modal) h3:nth-of-type(2) {
+    margin-top: 25px;
+    color: #ffffff;
+}
+
+.checkout-modal:not(.selection-modal) h3:nth-of-type(2) + p,
+.checkout-modal:not(.selection-modal) h3:nth-of-type(2) ~ p {
+    padding: 9px 12px;
+    margin: 7px 0;
+    background: #20202d;
+    border-radius: 6px;
+    color: #d6d6e2;
+}
+
+/* TOTAL AMOUNT */
+
+.checkout-modal:not(.selection-modal) h3:nth-of-type(3) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 22px 0;
+    padding: 17px 0;
+    border-top: 1px solid #343444;
+    border-bottom: 1px solid #343444;
+    color: #f16b9b;
+    font-size: 20px;
+}
+
+/* RESERVATION TIMER */
+
+.checkout-modal:not(.selection-modal) h3:has(+ button),
+.checkout-modal:not(.selection-modal) h3:has(+ p) {
+    color: #f16b9b;
+    font-size: 23px;
+    margin: 12px 0 20px;
+}
+
+/* PAYMENT BUTTON */
+
+.checkout-modal:not(.selection-modal) button:not(.checkout-close) {
+    width: 100%;
+    padding: 15px 20px;
+    margin-top: 12px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #f16b9b, #e74780);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.checkout-modal:not(.selection-modal) button:not(.checkout-close):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(241, 107, 155, 0.3);
+}
+
+.checkout-modal:not(.selection-modal) button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* SUCCESSFUL PAYMENT */
+
+.checkout-modal:not(.selection-modal) h3:last-child {
+    color: #5ee0a0;
+}
+
+.checkout-modal:not(.selection-modal) div > h3 {
+    color: #5ee0a0;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 480px) {
+    .checkout-modal:not(.selection-modal) {
+        padding: 25px 20px;
+        max-width: 100%;
+    }
+
+    .checkout-modal:not(.selection-modal) h2 {
+        font-size: 23px;
+    }
+}
+
+/* MOVIE TITLE */
+
+.event-details-page > .event-movie-title {
+    display: block;
+    width: 100%;
+    text-align: center;
+    font-size: 32px;
+    font-weight: 700;
+    color: #29251f;
+    margin: 25px 0 35px;
+    padding: 0;
+    box-sizing: border-box;
+}

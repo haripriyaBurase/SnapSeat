@@ -21,8 +21,6 @@ public class JwtService {
                 .expiration(new Date(System.currentTimeMillis() + 86400000))
                 .signWith(key)
                 .compact();
-
-        System.out.println("GENERATED TOKEN: " + token);
         return token;
     }
 

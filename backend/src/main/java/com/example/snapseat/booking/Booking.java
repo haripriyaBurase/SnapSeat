@@ -1,15 +1,18 @@
+
 package com.example.snapseat.booking;
 
 import com.example.snapseat.event.Event;
-import com.example.snapseat.seat.Seat;
 import com.example.snapseat.user.User;
 import jakarta.persistence.*;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
-@Table(name="booking")
+@Table(name = "booking")
 public class Booking {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private long id;
@@ -22,9 +25,13 @@ public class Booking {
     @JoinColumn(name = "event_id", nullable = false)
     private Event event;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "seat_id", nullable = false)
-    private Seat seat;
+    @OneToMany(
+            mappedBy = "booking",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    @OrderBy("id ASC")
+    private List<BookingSeat> bookingSeats = new ArrayList<>();
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -36,7 +43,28 @@ public class Booking {
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt = OffsetDateTime.now();
 
-    public Booking() {}
+    public Booking() {
+    }
+
+    // Add a seat to this booking
+    public void addSeat(BookingSeat bookingSeat) {
+        if (bookingSeat == null) {
+            throw new IllegalArgumentException(
+                    "Booking seat cannot be null"
+            );
+        }
+
+        bookingSeats.add(bookingSeat);
+        bookingSeat.setBooking(this);
+    }
+
+    // Remove a seat from this booking
+    public void removeSeat(BookingSeat bookingSeat) {
+        if (bookingSeat != null) {
+            bookingSeats.remove(bookingSeat);
+            bookingSeat.setBooking(null);
+        }
+    }
 
     public long getId() {
         return id;
@@ -46,36 +74,12 @@ public class Booking {
         this.id = id;
     }
 
-    public OffsetDateTime getUpdatedAt() {
-        return updatedAt;
+    public User getUser() {
+        return user;
     }
 
-    public void setUpdatedAt(OffsetDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(OffsetDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public BookingStatus getStatus() {
-        return status;
-    }
-
-    public void setStatus(BookingStatus status) {
-        this.status = status;
-    }
-
-    public Seat getSeat() {
-        return seat;
-    }
-
-    public void setSeat(Seat seat) {
-        this.seat = seat;
+    public void setUser(User user) {
+        this.user = user;
     }
 
     public Event getEvent() {
@@ -86,11 +90,41 @@ public class Booking {
         this.event = event;
     }
 
-    public User getUser() {
-        return user;
+    public List<BookingSeat> getBookingSeats() {
+        return bookingSeats;
     }
 
-    public void setUser(User user) {
-        this.user = user;
+    public void setBookingSeats(List<BookingSeat> bookingSeats) {
+        this.bookingSeats.clear();
+
+        if (bookingSeats != null) {
+            for (BookingSeat bookingSeat : bookingSeats) {
+                addSeat(bookingSeat);
+            }
+        }
+    }
+
+    public BookingStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(BookingStatus status) {
+        this.status = status;
+    }
+
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(OffsetDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public OffsetDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(OffsetDateTime updatedAt) {
+        this.updatedAt = updatedAt;
     }
 }

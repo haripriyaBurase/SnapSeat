@@ -1,0 +1,160 @@
+
+.cinema-layout {
+    width: 100%;
+    max-width: 1000px;
+    margin: 40px auto;
+    padding: 35px 20px;
+    background: #11111d;
+    border: 1px solid #29293b;
+    border-radius: 18px;
+    color: #fff;
+    overflow-x: auto;
+}
+
+.cinema-heading {
+    text-align: center;
+    margin-bottom: 45px;
+}
+
+.cinema-heading h2 {
+    font-size: 26px;
+    margin-bottom: 8px;
+}
+
+.cinema-heading p {
+    color: #9292a5;
+    font-size: 14px;
+}
+
+.cinema-screen-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 65px;
+}
+
+.cinema-screen {
+    width: 65%;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff3d81;
+    box-shadow: 0 5px 30px rgba(255, 61, 129, 0.5);
+    transform: perspective(150px) rotateX(-15deg);
+}
+
+.cinema-screen-area span {
+    color: #85859a;
+    font-size: 10px;
+    letter-spacing: 5px;
+    margin-top: 18px;
+}
+
+.cinema-seats-container {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    align-items: center;
+    min-width: max-content;
+}
+
+.cinema-row {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.row-label {
+    color: #77778d;
+    font-size: 12px;
+    font-weight: 700;
+    width: 15px;
+    text-align: center;
+}
+
+.cinema-seat-grid {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.cinema-seat-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cinema-seat-cell button {
+    min-width: 34px;
+    min-height: 34px;
+    border-radius: 8px 8px 5px 5px;
+    font-size: 10px;
+    cursor: pointer;
+    transition: transform 0.2s ease;
+}
+
+.cinema-seat-cell button:not(:disabled):hover {
+    transform: scale(1.15);
+}
+
+.seat-legend {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 28px;
+    margin-top: 55px;
+    padding-top: 25px;
+    border-top: 1px solid #29293b;
+    color: #b5b5c5;
+    font-size: 13px;
+}
+
+.seat-legend > div {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.legend-seat {
+    width: 16px;
+    height: 16px;
+    display: inline-block;
+    border-radius: 5px;
+}
+
+.legend-seat.available {
+    background: #22c55e;
+}
+
+.legend-seat.selected {
+    background: #ff3d81;
+}
+
+.legend-seat.locked {
+    background: #737373;
+}
+
+.legend-seat.booked {
+    background: #ef4444;
+}
+
+@media (max-width: 600px) {
+    .cinema-layout {
+        padding: 25px 12px;
+    }
+
+    .cinema-heading h2 {
+        font-size: 21px;
+    }
+
+    .cinema-row {
+        gap: 8px;
+    }
+
+    .cinema-seat-grid {
+        gap: 5px;
+    }
+
+    .seat-legend {
+        gap: 15px;
+    }
+}

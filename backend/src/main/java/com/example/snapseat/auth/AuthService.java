@@ -7,7 +7,7 @@ import com.example.snapseat.user.User;
 import com.example.snapseat.user.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
+import com.example.snapseat.user.UserRole;
 
 @Service
 public class AuthService {
@@ -30,11 +30,13 @@ public class AuthService {
         u.setUsername(req.getUsername());
         u.setEmail(req.getEmail());
         u.setPasswordHash(pe.encode(req.getPassword()));
+        u.setRole(UserRole.USER);
 
         ur.save(u);
 
         return "Registration successful";
     }
+
 
     public String login(LoginRequest req) {
 
@@ -45,6 +47,15 @@ public class AuthService {
             throw new RuntimeException("Invalid email or password");
         }
 
+        if (req.isAdminLogin() && u.getRole() != UserRole.ADMIN) {
+            throw new RuntimeException("You are not authorized to access the admin portal");
+        }
+
+        if (!req.isAdminLogin() && u.getRole() != UserRole.USER) {
+            throw new RuntimeException("Please use Admin Login");
+        }
+
         return js.generateToken(u.getEmail());
     }
+
 }

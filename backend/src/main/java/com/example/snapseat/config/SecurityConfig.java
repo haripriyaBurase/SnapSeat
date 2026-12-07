@@ -31,14 +31,16 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .authorizeHttpRequests(auth -> auth
-
                         .requestMatchers("/ws/**").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
 
-                        // Only ADMIN can access admin APIs
+                        // Anyone can browse events
+                        .requestMatchers(HttpMethod.GET, "/api/events", "/api/events/**").permitAll()
+
+                        // Only admins can access admin APIs
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
-                        // All other APIs require login
+                        // All remaining APIs require login
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jf, UsernamePasswordAuthenticationFilter.class);

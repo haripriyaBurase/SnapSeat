@@ -18,6 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -41,69 +44,143 @@ public class BookingService {
         this.eventPublisher = eventPublisher;
     }
 
-    // Reserve a seat
+    // Backward-compatible single-seat reservation
     @Transactional
     public Booking bookSeat(Long seatId, String email) {
+        return bookSeats(List.of(seatId), email);
+    }
 
-        User u = ur.findByEmail(email)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "User not found"
-                ));
+    // Reserve multiple seats under one booking
+    @Transactional
+    public Booking bookSeats(List<Long> seatIds, String email) {
 
-        Seat s = sr.findByIdForUpdate(seatId)
+        if (seatIds == null || seatIds.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Please select at least one seat"
+            );
+        }
+
+        if (seatIds.contains(null)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid seat selection"
+            );
+        }
+
+        if (new HashSet<>(seatIds).size() != seatIds.size()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Duplicate seats are not allowed"
+            );
+        }
+
+        User user = ur.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Seat not found"
+                        HttpStatus.NOT_FOUND,
+                        "User not found"
                 ));
 
         OffsetDateTime now = OffsetDateTime.now();
 
-        if (s.getStatus() == SeatStatus.BOOKED) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Seat is already booked"
-            );
-        }
+        // Lock seats in a consistent order
+        List<Long> sortedIds = seatIds.stream()
+                .sorted()
+                .toList();
 
-        if (s.getStatus() == SeatStatus.LOCKED &&
-                s.getLockedUntil() != null &&
-                s.getLockedUntil().isAfter(now)) {
+        List<Seat> selectedSeats = new ArrayList<>();
 
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Seat is currently locked"
-            );
-        }
+        for (Long seatId : sortedIds) {
 
-        // Expire an older pending booking if its lock has expired
-        if (s.getStatus() == SeatStatus.LOCKED &&
-                (s.getLockedUntil() == null ||
-                        !s.getLockedUntil().isAfter(now))) {
+            Seat seat = sr.findByIdForUpdate(seatId)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Seat not found: " + seatId
+                    ));
 
-            Booking oldBooking = br.findBySeatIdAndStatus(
-                    seatId, BookingStatus.PENDING
-            ).orElse(null);
-
-            if (oldBooking != null) {
-                oldBooking.setStatus(BookingStatus.EXPIRED);
-                br.saveAndFlush(oldBooking);
+            if (seat.getStatus() == SeatStatus.BOOKED) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Seat " + seat.getSeatNumber()
+                                + " is already booked"
+                );
             }
+
+            if (seat.getStatus() == SeatStatus.LOCKED
+                    && seat.getLockedUntil() != null
+                    && seat.getLockedUntil().isAfter(now)) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Seat " + seat.getSeatNumber()
+                                + " is currently locked"
+                );
+            }
+
+            // Expire an older pending booking if its lock has expired
+            if (seat.getStatus() == SeatStatus.LOCKED) {
+
+                Booking oldBooking = br.findBySeatIdAndStatus(
+                        seatId,
+                        BookingStatus.PENDING
+                ).orElse(null);
+
+                if (oldBooking != null) {
+                    expireBooking(oldBooking);
+                } else {
+                    seat.setStatus(SeatStatus.AVAILABLE);
+                    seat.setLockedBy(null);
+                    seat.setLockedUntil(null);
+                }
+            }
+
+            selectedSeats.add(seat);
         }
 
-        // Lock the seat for five minutes
-        s.setStatus(SeatStatus.LOCKED);
-        s.setLockedBy(u);
-        s.setLockedUntil(now.plusMinutes(5));
+        // All selected seats must belong to the same event
+        Long eventId = selectedSeats.get(0).getEvent().getId();
 
-        sr.save(s);
+        boolean differentEvent = selectedSeats.stream()
+                .anyMatch(seat ->
+                        !seat.getEvent().getId().equals(eventId)
+                );
 
+        if (differentEvent) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "All seats must belong to the same event"
+            );
+        }
+
+        OffsetDateTime lockExpiry = now.plusMinutes(5);
+
+        // Lock all selected seats
+        for (Seat seat : selectedSeats) {
+
+            seat.setStatus(SeatStatus.LOCKED);
+            seat.setLockedBy(user);
+            seat.setLockedUntil(lockExpiry);
+
+            sr.save(seat);
+        }
+
+        // Create one booking for all selected seats
         Booking booking = new Booking();
-        booking.setUser(u);
-        booking.setEvent(s.getEvent());
-        booking.setSeat(s);
+
+        booking.setUser(user);
+        booking.setEvent(selectedSeats.get(0).getEvent());
         booking.setStatus(BookingStatus.PENDING);
+
+        for (Seat seat : selectedSeats) {
+            booking.addSeat(new BookingSeat(booking, seat));
+        }
 
         Booking savedBooking = br.save(booking);
 
-        // Publish seat status change event
-        publishSeatUpdate(s);
+        // Publish updates for every selected seat
+        for (Seat seat : selectedSeats) {
+            publishSeatUpdate(seat);
+        }
 
         return savedBooking;
     }
@@ -121,38 +198,80 @@ public class BookingService {
                 )
                 .stream()
                 .findFirst()
-                .map(b -> new BookingResponse(
-                        b.getId(),
-                        b.getSeat().getId(),
-                        b.getEvent().getId(),
-                        b.getStatus(),
-                        b.getCreatedAt(),
-                        b.getSeat().getLockedUntil()
-                ));
+                .filter(b -> !b.getBookingSeats().isEmpty())
+                .map(b -> {
+
+                    List<Long> seatIds = b.getBookingSeats()
+                            .stream()
+                            .map(bs -> bs.getSeat().getId())
+                            .sorted()
+                            .toList();
+
+                    OffsetDateTime lockedUntil = b.getBookingSeats()
+                            .stream()
+                            .map(bs -> bs.getSeat().getLockedUntil())
+                            .filter(time -> time != null)
+                            .min(Comparator.naturalOrder())
+                            .orElse(null);
+
+                    return new BookingResponse(
+                            b.getId(),
+                            seatIds.get(0),
+                            seatIds,
+                            b.getEvent().getId(),
+                            b.getStatus(),
+                            b.getCreatedAt(),
+                            lockedUntil
+                    );
+                });
     }
 
-    // Mock payment and booking confirmation
+    // Confirm payment for all seats in one booking
     @Transactional
     public Booking payForBooking(Long bookingId, String email) {
 
-        Long seatId = br.findSeatIdByBookingId(bookingId)
+        // Read booking to identify all seats before locking them
+        Booking initialBooking = br.findById(bookingId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Booking not found"
+                        HttpStatus.NOT_FOUND,
+                        "Booking not found"
                 ));
 
-        // Lock the seat first
-        Seat seat = sr.findByIdForUpdate(seatId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Seat not found"
-                ));
+        List<Long> seatIds = initialBooking.getBookingSeats()
+                .stream()
+                .map(bookingSeat -> bookingSeat.getSeat().getId())
+                .sorted()
+                .toList();
 
-        // Lock the booking
+        if (seatIds.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This booking has no seats"
+            );
+        }
+
+        // Lock every seat in a consistent order
+        List<Seat> lockedSeats = new ArrayList<>();
+
+        for (Long seatId : seatIds) {
+
+            Seat seat = sr.findByIdForUpdate(seatId)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Seat not found"
+                    ));
+
+            lockedSeats.add(seat);
+        }
+
+        // Lock the booking after locking its seats
         Booking booking = br.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Booking not found"
+                        HttpStatus.NOT_FOUND,
+                        "Booking not found"
                 ));
 
-        // Verify booking ownership
+        // Verify ownership
         if (!booking.getUser().getEmail().equals(email)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
@@ -177,51 +296,93 @@ public class BookingService {
 
         OffsetDateTime now = OffsetDateTime.now();
 
-        // Verify reservation expiry
-        if (seat.getLockedUntil() == null ||
-                !seat.getLockedUntil().isAfter(now)) {
+        // Validate every seat before confirming any of them
+        for (Seat seat : lockedSeats) {
 
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Reservation expired. Please select the seat again."
-            );
+            if (seat.getLockedUntil() == null
+                    || !seat.getLockedUntil().isAfter(now)) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Reservation expired. Please select the seats again."
+                );
+            }
+
+            if (seat.getStatus() != SeatStatus.LOCKED
+                    || seat.getLockedBy() == null
+                    || !seat.getLockedBy().getEmail().equals(email)) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "One or more seats are no longer reserved by you"
+                );
+            }
         }
 
-        // Verify seat ownership
-        if (seat.getStatus() != SeatStatus.LOCKED ||
-                seat.getLockedBy() == null ||
-                !seat.getLockedBy().getEmail().equals(email)) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Seat is no longer reserved by you"
-            );
-        }
-
-        // Confirm booking
+        // Confirm the single booking
         booking.setStatus(BookingStatus.CONFIRMED);
         booking.setUpdatedAt(now);
 
-        // Mark seat as booked
-        seat.setStatus(SeatStatus.BOOKED);
+        // Confirm all seats together
+        for (Seat seat : lockedSeats) {
 
-        // Remove temporary lock information
-        seat.setLockedBy(null);
-        seat.setLockedUntil(null);
+            seat.setStatus(SeatStatus.BOOKED);
+            seat.setLockedBy(null);
+            seat.setLockedUntil(null);
 
-        sr.save(seat);
+            sr.save(seat);
+        }
 
         Booking confirmedBooking = br.save(booking);
 
-        // Publish seat status change event
-        publishSeatUpdate(seat);
+        // Publish updates for every seat
+        for (Seat seat : lockedSeats) {
+            publishSeatUpdate(seat);
+        }
 
-        // Publish booking confirmation event for PDF generation
+        // Trigger PDF generation for this one booking
         eventPublisher.publishEvent(
                 new BookingConfirmedEvent(confirmedBooking.getId())
         );
 
         return confirmedBooking;
+    }
+
+    // Expire a booking and release its expired seat locks
+    private void expireBooking(Booking booking) {
+
+        OffsetDateTime now = OffsetDateTime.now();
+
+        booking.setStatus(BookingStatus.EXPIRED);
+        booking.setUpdatedAt(now);
+
+        for (BookingSeat bookingSeat : booking.getBookingSeats()) {
+
+            Seat seat = bookingSeat.getSeat();
+
+            boolean belongsToBookingUser =
+                    seat.getLockedBy() != null
+                            && seat.getLockedBy().getId()
+                            .equals(booking.getUser().getId());
+
+            boolean lockExpired =
+                    seat.getLockedUntil() == null
+                            || !seat.getLockedUntil().isAfter(now);
+
+            if (seat.getStatus() == SeatStatus.LOCKED
+                    && belongsToBookingUser
+                    && lockExpired) {
+
+                seat.setStatus(SeatStatus.AVAILABLE);
+                seat.setLockedBy(null);
+                seat.setLockedUntil(null);
+
+                sr.save(seat);
+                publishSeatUpdate(seat);
+            }
+        }
+
+        br.save(booking);
     }
 
     // Publish seat status change event
@@ -240,22 +401,73 @@ public class BookingService {
     }
 
     // Fetch all bookings of the logged-in user
+    // One history row per seat; seats share the same booking ID
     @Transactional(readOnly = true)
     public List<MyBookingResponse> getMyBookings(String email) {
 
         return br.findByUserEmailOrderByCreatedAtDesc(email)
                 .stream()
-                .map(b -> new MyBookingResponse(
-                        b.getId(),
-                        b.getEvent().getTitle(),
-                        b.getEvent().getEventDate(),
-                        b.getEvent().getVenue(),
-                        b.getSeat().getSeatNumber(),
-                        b.getSeat().getTier().name(),
-                        b.getSeat().getPrice(),
-                        b.getStatus(),
-                        b.getCreatedAt()
-                ))
+                .flatMap(booking -> booking.getBookingSeats()
+                        .stream()
+                        .map(bookingSeat -> {
+
+                            Seat seat = bookingSeat.getSeat();
+
+                            return new MyBookingResponse(
+                                    booking.getId(),
+                                    booking.getEvent().getTitle(),
+                                    booking.getEvent().getEventDate(),
+                                    booking.getEvent().getVenue(),
+                                    seat.getSeatNumber(),
+                                    seat.getTier().name(),
+                                    seat.getPrice(),
+                                    booking.getStatus(),
+                                    booking.getCreatedAt()
+                            );
+                        })
+                )
                 .toList();
     }
+
+    // Expire an expired reservation when the scheduler finds its seat
+    @Transactional
+    public void expireExpiredReservationForSeat(Long seatId) {
+
+        Seat seat = sr.findByIdForUpdate(seatId)
+                .orElse(null);
+
+        if (seat == null) {
+            return;
+        }
+
+        OffsetDateTime now = OffsetDateTime.now();
+
+        // Check again because the seat may have changed
+        if (seat.getStatus() != SeatStatus.LOCKED
+                || seat.getLockedUntil() == null
+                || seat.getLockedUntil().isAfter(now)) {
+            return;
+        }
+
+        Booking booking = br.findBySeatIdAndStatus(
+                seatId,
+                BookingStatus.PENDING
+        ).orElse(null);
+
+        if (booking != null) {
+            // Expire the complete group booking
+            expireBooking(booking);
+            return;
+        }
+
+        // Release an expired lock without a pending booking
+        seat.setStatus(SeatStatus.AVAILABLE);
+        seat.setLockedBy(null);
+        seat.setLockedUntil(null);
+
+        sr.save(seat);
+        publishSeatUpdate(seat);
+    }
+
+
 }

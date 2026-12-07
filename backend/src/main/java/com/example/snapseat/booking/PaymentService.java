@@ -2,120 +2,67 @@
 package com.example.snapseat.booking;
 
 import com.example.snapseat.booking.dto.BookingReceipt;
+import com.example.snapseat.booking.dto.BookingReceipt.SeatReceipt;
 import com.example.snapseat.seat.Seat;
-import com.example.snapseat.seat.SeatRepository;
-import com.example.snapseat.seat.SeatStatus;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.time.OffsetDateTime;
+import java.math.BigDecimal;
+import java.util.Comparator;
+import java.util.List;
 
 @Service
 public class PaymentService {
 
-    private final BookingRepository br;
-    private final SeatRepository sr;
-    private final ApplicationEventPublisher eventPublisher;
-    private static final Logger log =
-            LoggerFactory.getLogger(PaymentService.class);
+    private final BookingService bookingService;
 
-    public PaymentService(
-            BookingRepository br,
-            SeatRepository sr,
-            ApplicationEventPublisher eventPublisher) {
-
-        this.br = br;
-        this.sr = sr;
-        this.eventPublisher = eventPublisher;
+    public PaymentService(BookingService bookingService) {
+        this.bookingService = bookingService;
     }
 
     @Transactional
     public BookingReceipt confirmPayment(Long bookingId, String email) {
-        Long seatId = br.findSeatIdByBookingId(bookingId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Booking not found"
-                ));
 
-        Seat seat = sr.findByIdForUpdate(seatId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Seat not found"
-                ));
+        // Use the single confirmation implementation
+        Booking booking = bookingService.payForBooking(bookingId, email);
 
-        Booking booking = br.findByIdForUpdate(bookingId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Booking not found"
-                ));
+        // Collect every seat in this booking
+        List<SeatReceipt> seats = booking.getBookingSeats()
+                .stream()
+                .map(bookingSeat -> bookingSeat.getSeat())
+                .sorted(Comparator.comparing(Seat::getSeatNumber))
+                .map(seat -> new SeatReceipt(
+                        seat.getId(),
+                        seat.getSeatNumber(),
+                        seat.getPrice()
+                ))
+                .toList();
 
-        if (!booking.getSeat().getId().equals(seatId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Booking seat mismatch"
-            );
-        }
+        // Calculate combined price
+        BigDecimal totalAmount = seats.stream()
+                .map(SeatReceipt::price)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        if (!booking.getUser().getEmail().equals(email)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "You cannot confirm this booking"
-            );
-        }
+        Seat firstSeat = booking.getBookingSeats()
+                .stream()
+                .map(bookingSeat -> bookingSeat.getSeat())
+                .min(Comparator.comparing(Seat::getSeatNumber))
+                .orElseThrow();
 
-        if (booking.getStatus() != BookingStatus.PENDING) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Booking is not pending"
-            );
-        }
-
-        if (seat.getStatus() != SeatStatus.LOCKED ||
-                seat.getLockedBy() == null ||
-                !seat.getLockedBy().getEmail().equals(email)) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Seat is not locked by you"
-            );
-        }
-
-        if (seat.getLockedUntil() == null ||
-                !seat.getLockedUntil().isAfter(OffsetDateTime.now())) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Seat reservation has expired"
-            );
-        }
-
-        // Confirm booking
-        seat.setStatus(SeatStatus.BOOKED);
-        seat.setLockedBy(null);
-        seat.setLockedUntil(null);
-
-        booking.setStatus(BookingStatus.CONFIRMED);
-        booking.setUpdatedAt(OffsetDateTime.now());
-
-        BookingReceipt receipt = new BookingReceipt(
+        // Return one receipt for the complete booking
+        return new BookingReceipt(
                 booking.getId(),
                 booking.getEvent().getId(),
                 booking.getEvent().getTitle(),
                 booking.getEvent().getVenue(),
-                seat.getId(),
-                seat.getSeatNumber(),
-                seat.getPrice(),
+                firstSeat.getId(),
+                firstSeat.getSeatNumber(),
+                seats,
+                totalAmount,
                 booking.getStatus(),
                 "SUCCESS",
                 booking.getUpdatedAt()
         );
-        System.out.println("========== EVENT PUBLISHING ==========");
-
-        // Publish event for background processing
-        eventPublisher.publishEvent(
-                new BookingConfirmedEvent(booking.getId())
-        );
-
-        return receipt;
     }
 }
